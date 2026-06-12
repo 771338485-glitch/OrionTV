@@ -11,7 +11,10 @@ import { SpeedSelectionModal } from "@/components/SpeedSelectionModal";
 import { SeekingBar } from "@/components/SeekingBar";
 // import { NextEpisodeOverlay } from "@/components/NextEpisodeOverlay";
 import VideoLoadingAnimation from "@/components/VideoLoadingAnimation";
+import DanmakuOverlay from "@/components/DanmakuOverlay";
+import { DanmakuSettingsModal } from "@/components/DanmakuSettingsModal";
 import useDetailStore from "@/stores/detailStore";
+import { useDanmakuStore } from "@/stores/danmakuStore";
 import { useTVRemoteHandler } from "@/hooks/useTVRemoteHandler";
 import Toast from "react-native-toast-message";
 import usePlayerStore, { selectCurrentEpisode } from "@/stores/playerStore";
@@ -77,6 +80,9 @@ export default function PlayScreen() {
   // 响应式布局配置
   const { deviceType } = useResponsiveLayout();
 
+  // 弹幕设置面板
+  const [danmakuSettingsVisible, setDanmakuSettingsVisible] = React.useState(false);
+
   const {
     episodeIndex: episodeIndexStr,
     position: positionStr,
@@ -113,6 +119,14 @@ export default function PlayScreen() {
   } = usePlayerStore();
   const currentEpisode = usePlayerStore(selectCurrentEpisode);
 
+  // 当前播放位置（秒）
+  const currentTimeSec = usePlayerStore((s) =>
+    s.status?.isLoaded ? (s.status.positionMillis || 0) / 1000 : 0
+  );
+  const isPlaying = usePlayerStore((s) =>
+    s.status?.isLoaded ? !!s.status.isPlaying : false
+  );
+
   // 使用Video事件处理hook
   const { videoProps } = useVideoHandlers({
     videoRef,
@@ -139,6 +153,11 @@ export default function PlayScreen() {
     if (source && id && title) {
       logger.info(`[PERF] Calling loadVideo with episodeIndex: ${episodeIndex}, position: ${position}`);
       loadVideo({ source, id, episodeIndex, position, title });
+      // 自动匹配弹幕
+      useDanmakuStore.getState().loadSettings();
+      if (title) {
+        useDanmakuStore.getState().autoMatch(title, episodeIndex);
+      }
     } else {
       logger.info(`[PERF] Missing required params - source: ${!!source}, id: ${!!id}, title: ${!!title}`);
     }
@@ -149,6 +168,7 @@ export default function PlayScreen() {
     return () => {
       logger.info(`[PERF] PlayScreen unmounting - calling reset()`);
       reset(); // Reset state when component unmounts
+      useDanmakuStore.getState().clear();
     };
   }, [episodeIndex, source, position, setVideoRef, reset, loadVideo, id, title]);
 
@@ -228,8 +248,15 @@ export default function PlayScreen() {
           <LoadingContainer style={dynamicStyles.loadingContainer} currentEpisode={currentEpisode} />
         )}
 
+        {/* 弹幕覆盖层 */}
+        <DanmakuOverlay currentTime={currentTimeSec} isPlaying={isPlaying} />
+
         {showControls && deviceType === "tv" && (
-          <PlayerControls showControls={showControls} setShowControls={setShowControls} />
+          <PlayerControls
+            showControls={showControls}
+            setShowControls={setShowControls}
+            onDanmakuPress={() => setDanmakuSettingsVisible(true)}
+          />
         )}
 
         <SeekingBar />
@@ -247,6 +274,13 @@ export default function PlayScreen() {
       <EpisodeSelectionModal />
       <SourceSelectionModal />
       <SpeedSelectionModal />
+
+      <DanmakuSettingsModal
+        visible={danmakuSettingsVisible}
+        onClose={() => setDanmakuSettingsVisible(false)}
+        videoTitle={title || ""}
+        episodeIndex={episodeIndex}
+      />
     </ThemedView>
   );
 }

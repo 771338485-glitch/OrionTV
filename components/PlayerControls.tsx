@@ -1,19 +1,21 @@
 import React from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
-import { Pause, Play, SkipForward, List, Tv, ArrowDownToDot, ArrowUpFromDot, Gauge } from "lucide-react-native";
+import { Pause, Play, SkipForward, List, Tv, ArrowDownToDot, ArrowUpFromDot, Gauge, MessageCircle } from "lucide-react-native";
 import { ThemedText } from "@/components/ThemedText";
 import { MediaButton } from "@/components/MediaButton";
 
 import usePlayerStore from "@/stores/playerStore";
 import useDetailStore from "@/stores/detailStore";
 import { useSources } from "@/stores/sourceStore";
+import { useDanmakuStore } from "@/stores/danmakuStore";
 
 interface PlayerControlsProps {
   showControls: boolean;
   setShowControls: (show: boolean) => void;
+  onDanmakuPress?: () => void;
 }
 
-export const PlayerControls: React.FC<PlayerControlsProps> = ({ showControls, setShowControls }) => {
+export const PlayerControls: React.FC<PlayerControlsProps> = ({ showControls, setShowControls, onDanmakuPress }) => {
   const {
     currentEpisodeIndex,
     episodes,
@@ -35,6 +37,8 @@ export const PlayerControls: React.FC<PlayerControlsProps> = ({ showControls, se
 
   const { detail } = useDetailStore();
   const resources = useSources();
+  const danmakuSettings = useDanmakuStore((s) => s.settings);
+  const danmakuComments = useDanmakuStore((s) => s.comments);
 
   const videoTitle = detail?.title || "";
   const currentEpisode = episodes[currentEpisodeIndex];
@@ -117,6 +121,13 @@ export const PlayerControls: React.FC<PlayerControlsProps> = ({ showControls, se
 
           <MediaButton onPress={() => setShowSourceModal(true)}>
             <Tv color="white" size={24} />
+          </MediaButton>
+
+          <MediaButton onPress={onDanmakuPress}>
+            <MessageCircle
+              color={danmakuSettings.enabled && danmakuComments.length > 0 ? "#4FC3F7" : "white"}
+              size={24}
+            />
           </MediaButton>
         </View>
       </View>
